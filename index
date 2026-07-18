@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>대수의 법칙: 주사위 확률 시뮬레이터</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts (Inter & Nanum Square Neo) -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        body {
+            font-family: 'Noto Sans KR', 'Inter', sans-serif;
+            background-color: #0f172a; /* Slate 900 */
+            color: #f1f5f9; /* Slate 100 */
+        }
+        
+        /* 3D Dice Styles */
+        .scene {
+            width: 100px;
+            height: 100px;
+            perspective: 400px;
+        }
+
+        .cube {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 1.2s cubic-bezier(0.2, 0.8, 0.3, 1);
+        }
+
+        .cube__face {
+            position: absolute;
+            width: 100px;
+            height: 100px;
+            border: 3px solid #3b82f6;
+            background: rgba(15, 23, 42, 0.9);
+            border-radius: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: inset 0 0 15px rgba(59, 130, 246, 0.6), 0 0 15px rgba(59, 130, 246, 0.3);
+        }
+
+        /* Dice Dots Pattern */
+        .dot {
+            width: 14px;
+            height: 14px;
+            background-color: #3b82f6;
+            border-radius: 50%;
+            box-shadow: 0 0 8px rgba(59, 130, 246, 0.8);
+        }
+        
+        .dot.red-dot {
+            background-color: #ef4444;
+            width: 22px;
+            height: 22px;
+            box-shadow: 0 0 10px rgba(239, 68, 68, 0.8);
+        }
+
+        /* Face alignments */
+        .cube__face--1 { transform: rotateY(0deg) translateZ(50px); }
+        .cube__face--6 { transform: rotateY(180deg) translateZ(50px); }
+        .cube__face--3 { transform: rotateY(90deg) translateZ(50px); }
+        .cube__face--4 { transform: rotateY(-90deg) translateZ(50px); }
+        .cube__face--2 { transform: rotateX(90deg) translateZ(50px); }
+        .cube__face--5 { transform: rotateX(-90deg) translateZ(50px); }
+
+        /* Dot Grid Layouts */
+        .grid-1 { display: flex; justify-content: center; align-items: center; }
+        .grid-2 { display: flex; flex-direction: column; justify-content: space-between; padding: 18px; height: 100%; width: 100%; }
+        .grid-2 .row { display: flex; justify-content: space-between; }
+        .grid-2 .row:first-child { justify-content: flex-start; }
+        .grid-2 .row:last-child { justify-content: flex-end; }
+        
+        .grid-3 { display: flex; flex-direction: column; justify-content: space-between; padding: 16px; height: 100%; width: 100%; }
+        .grid-3 .row:nth-child(1) { display: flex; justify-content: flex-start; }
+        .grid-3 .row:nth-child(2) { display: flex; justify-content: center; }
+        .grid-3 .row:nth-child(3) { display: flex; justify-content: flex-end; }
+
+        .grid-4 { display: flex; flex-direction: column; justify-content: space-between; padding: 16px; height: 100%; width: 100%; }
+        .grid-4 .row { display: flex; justify-content: space-between; }
+
+        .grid-5 { display: flex; flex-direction: column; justify-content: space-between; padding: 16px; height: 100%; width: 100%; }
+        .grid-5 .row { display: flex; justify-content: space-between; }
+        .grid-5 .row:nth-child(2) { display: flex; justify-content: center; }
+
+        .grid-6 { display: flex; flex-direction: column; justify-content: space-between; padding: 16px; height: 100%; width: 100%; }
+        .grid-6 .row { display: flex; justify-content: space-between; }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1e293b;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #64748b;
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-slate-950 flex flex-col antialiased">
+
+    <!-- Header -->
+    <header class="bg-slate-900 border-b border-slate-800 py-4 px-6 sticky top-0 z-40 shadow-md">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="p-2 bg-indigo-600/20 text-indigo-400 rounded-lg border border-indigo-500/30">
+                    <i class="fa-solid fa-dice-d20 text-2xl animate-pulse"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold tracking-tight text-white flex items-center gap-2">
+                        대수의 법칙 <span class="text-xs bg-indigo-500/20 text-indigo-300 px-2 py-0.5 rounded-full border border-indigo-500/30">Law of Large Numbers</span>
+                    </h1>
+                    <p class="text-xs text-slate-400">주사위 던지기 확률 수렴 시뮬레이터</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <a href="#theory-section" class="text-sm text-indigo-400 hover:text-indigo-300 transition px-3 py-1.5 rounded-lg hover:bg-slate-800">
+                    <i class="fa-solid fa-book-open mr-1"></i> 대수의 법칙이란?
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Grid -->
+    <main class="flex-grow max-w-7xl w-full mx-auto p-4 md:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- Left Column: Controls & 3D Interactive Dice (4 cols) -->
+        <div class="lg:col-span-4 flex flex-col gap-6">
+            <!-- 3D Dice Display Card -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 flex flex-col items-center justify-center relative overflow-hidden shadow-lg min-h-[280px]">
+                <div class="absolute top-4 left-4 bg-slate-800/80 text-xs text-slate-300 px-2.5 py-1 rounded-full border border-slate-700/50">
+                    <i class="fa-solid fa-eye mr-1"></i> 3D 시뮬레이션 뷰
+                </div>
+                
+                <!-- Dice Scene container -->
+                <div class="scene my-8">
+                    <div class="cube" id="dice">
+                        <!-- Face 1 -->
+                        <div class="cube__face cube__face--1">
+                            <div class="grid-1 w-full h-full"><div class="dot red-dot"></div></div>
+                        </div>
+                        <!-- Face 2 -->
+                        <div class="cube__face cube__face--2">
+                            <div class="grid-2">
+                                <div class="row"><div class="dot"></div></div>
+                                <div class="row"><div class="dot"></div></div>
+                            </div>
+                        </div>
+                        <!-- Face 3 -->
+                        <div class="cube__face cube__face--3">
+                            <div class="grid-3">
+                                <div class="row"><div class="dot"></div></div>
+                                <div class="row"><div class="dot"></div></div>
+                                <div class="row"><div class="dot"></div></div>
+                            </div>
+                        </div>
+                        <!-- Face 4 -->
+                        <div class="cube__face cube__face--4">
+                            <div class="grid-4">
+                                <div class="row"><div class="dot text-slate-50"></div><div class="dot"></div></div>
+                                <div class="row"><div class="dot"></div><div class="dot"></div></div>
+                            </div>
+                        </div>
+                        <!-- Face 5 -->
+                        <div class="cube__face cube__face--5">
+                            <div class="grid-5">
+                                <div class="row"><div class="dot"></div><div class="dot"></div></div>
+                                <div class="row"><div class="dot"></div></div>
+                                <div class="row"><div class="dot"></div><div class="dot"></div></div>
+                            </div>
+                        </div>
+                        <!-- Face 6 -->
+                        <div class="cube__face cube__face--6">
+                            <div class="grid-6">
+                                <div class="row"><div class="dot"></div><div class="dot"></div></div>
+                                <div class="row"><div class="dot"></div><div class="dot"></div></div>
+                                <div class="row"><div class="dot"></div><div class="dot"></div></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Current Result Indicator -->
+                <div class="text-center">
+                    <p class="text-slate-400 text-sm">마지막 결과</p>
+                    <div id="dice-result-badge" class="mt-1 text-3xl font-extrabold text-indigo-400">-</div>
+                </div>
+            </div>
+
+            <!-- Simulation Controls Card -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 flex flex-col gap-5 shadow-lg">
+                <h3 class="font-bold text-lg text-white border-b border-slate-800 pb-3 flex items-center justify-between">
+                    <span><i class="fa-solid fa-sliders text-indigo-400 mr-2"></i> 던지기 컨트롤러</span>
+                    <span id="speed-indicator" class="text-xs font-normal text-slate-400 hidden">자동 진행중</span>
+                </h3>
+
+                <!-- Manual roll buttons -->
+                <div>
+                    <label class="text-xs text-slate-400 font-medium mb-2 block">수동 대량 던지기</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button onclick="rollDice(1)" class="py-2.5 px-3 bg-slate-800 hover:bg-slate-700 active:bg-slate-800 text-sm font-semibold rounded-xl text-white transition flex items-center justify-center gap-1.5 border border-slate-700">
+                            <i class="fa-solid fa-play text-emerald-400 text-xs"></i> +1 회
+                        </button>
+                        <button onclick="rollDice(10)" class="py-2.5 px-3 bg-indigo-900/40 hover:bg-indigo-900/60 active:bg-indigo-950 text-sm font-semibold rounded-xl text-indigo-200 transition flex items-center justify-center gap-1.5 border border-indigo-800/50">
+                            +10 회
+                        </button>
+                        <button onclick="rollDice(100)" class="py-2.5 px-3 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-sm font-semibold rounded-xl text-white transition flex items-center justify-center gap-1.5 shadow-md shadow-indigo-950">
+                            +100 회
+                        </button>
+                        <button onclick="rollDice(1000)" class="py-2.5 px-3 bg-violet-600 hover:bg-violet-500 active:bg-violet-700 text-sm font-semibold rounded-xl text-white transition flex items-center justify-center gap-1.5 shadow-md shadow-violet-950">
+                            +1,000 회
+                        </button>
+                    </div>
+                    <button onclick="rollDice(10000)" class="w-full mt-2 py-3 bg-gradient-to-r from-pink-600 to-rose-600 hover:from-pink-500 hover:to-rose-500 active:from-pink-700 text-sm font-bold rounded-xl text-white transition flex items-center justify-center gap-2 shadow-lg shadow-rose-950/40">
+                        <i class="fa-solid fa-bolt text-amber-300"></i> 단번에 +10,000 회 던지기
+                    </button>
+                </div>
+
+                <!-- Auto Roll Controller -->
+                <div class="pt-4 border-t border-slate-800">
+                    <div class="flex items-center justify-between mb-2">
+                        <label class="text-xs text-slate-400 font-medium">실시간 무한 루프</label>
+                        <span id="auto-speed-lbl" class="text-xs text-indigo-400 bg-indigo-950/80 px-2 py-0.5 rounded border border-indigo-900/60 font-mono">초당 5회</span>
+                    </div>
+                    
+                    <div class="flex items-center gap-3">
+                        <button id="auto-btn" onclick="toggleAutoRoll()" class="flex-1 py-3 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold rounded-xl transition flex items-center justify-center gap-2 shadow-lg shadow-emerald-950/40">
+                            <i id="auto-icon" class="fa-solid fa-circle-play"></i> <span id="auto-text">자동 시뮬레이션 시작</span>
+                        </button>
+                    </div>
+
+                    <!-- Auto roll interval slider -->
+                    <div class="mt-3">
+                        <input id="speed-slider" type="range" min="1" max="50" value="5" oninput="changeAutoSpeed(this.value)" class="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-indigo-500">
+                        <div class="flex justify-between text-[10px] text-slate-500 mt-1 font-mono">
+                            <span>신중하게 (초당 1회)</span>
+                            <span>초고속 (초당 50회)</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Reset Options -->
+                <div class="pt-4 border-t border-slate-800 flex gap-2">
+                    <button onclick="resetSimulator()" class="w-full py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-xs rounded-lg transition flex items-center justify-center gap-1.5 border border-slate-700">
+                        <i class="fa-solid fa-rotate-left"></i> 데이터 완전 초기화
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Column: Visual Charts & Empirical Stats Table (8 cols) -->
+        <div class="lg:col-span-8 flex flex-col gap-6">
+            
+            <!-- Quick Dashboard Widget Info -->
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col">
+                    <span class="text-xs text-slate-400 font-medium">총 누적 횟수 (N)</span>
+                    <span id="total-rolls-counter" class="text-2xl font-black text-white mt-1 font-mono">0</span>
+                </div>
+                <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col">
+                    <span class="text-xs text-slate-400 font-medium">최대 빈도 눈</span>
+                    <span id="most-rolled-face" class="text-2xl font-black text-indigo-400 mt-1">-</span>
+                </div>
+                <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col">
+                    <span class="text-xs text-slate-400 font-medium">이론 오차 평균</span>
+                    <span id="average-error" class="text-2xl font-black text-emerald-400 mt-1 font-mono">0.00%</span>
+                </div>
+                <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col">
+                    <span class="text-xs text-slate-400 font-medium">이론적 확률 (1/6)</span>
+                    <span class="text-2xl font-black text-slate-300 mt-1 font-mono">16.67%</span>
+                </div>
+            </div>
+
+            <!-- Visualization Tabs / Area -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg flex flex-col gap-5">
+                
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+                    <div class="flex gap-2">
+                        <button onclick="switchTab('bar')" id="tab-btn-bar" class="px-4 py-2 text-sm font-bold rounded-lg transition-all bg-indigo-600 text-white shadow shadow-indigo-950">
+                            <i class="fa-solid fa-chart-bar mr-1.5"></i> 눈별 상대도수 (비교)
+                        </button>
+                        <button onclick="switchTab('line')" id="tab-btn-line" class="px-4 py-2 text-sm font-bold rounded-lg transition-all text-slate-400 hover:text-slate-200 hover:bg-slate-800">
+                            <i class="fa-solid fa-chart-line mr-1.5"></i> 대수의 법칙 (수렴 추이)
+                        </button>
+                    </div>
+                    <span class="text-xs text-slate-400 flex items-center gap-1.5">
+                        <span class="inline-block w-2.5 h-2.5 rounded-full bg-indigo-500"></span> 실시간 동적 시각화 활성화됨
+                    </span>
+                </div>
+
+                <!-- Graphical Canvas Container -->
+                <div class="relative w-full" style="height: 320px;">
+                    <!-- Bar Chart Canvas -->
+                    <div id="bar-chart-wrap" class="w-full h-full">
+                        <canvas id="barChart"></canvas>
+                    </div>
+                    <!-- Line Chart Canvas (Hidden initially) -->
+                    <div id="line-chart-wrap" class="w-full h-full hidden">
+                        <canvas id="lineChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Statistical Details Table -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg overflow-x-auto">
+                <h3 class="font-bold text-base text-white mb-4 flex items-center gap-2">
+                    <i class="fa-solid fa-table-list text-indigo-400"></i> 실시간 눈 분포 통계 대시보드
+                </h3>
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-slate-800 text-slate-400 text-xs uppercase tracking-wider">
+                            <th class="pb-3 pl-2">눈 (Face)</th>
+                            <th class="pb-3 text-right">실제 횟수 (Frequency)</th>
+                            <th class="pb-3 text-right">상대 도수 (Empirical Prob.)</th>
+                            <th class="pb-3 text-right">이론 확률 (Theoretical)</th>
+                            <th class="pb-3 text-right pr-2">편차 (Deviation)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="stats-table-body" class="divide-y divide-slate-800 text-sm font-medium">
+                        <!-- Generates via JavaScript -->
+                        <tr class="text-slate-500"><td colspan="5" class="py-4 text-center">주사위를 던져 분석을 시작하세요.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- Theoretical Explanation Info Card -->
+    <section id="theory-section" class="max-w-7xl w-full mx-auto p-4 md:p-6 mb-12">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 md:p-8 shadow-xl">
+            <h2 class="text-xl md:text-2xl font-black text-white mb-4 flex items-center gap-2.5">
+                <i class="fa-solid fa-graduation-cap text-indigo-400"></i> 대수의 법칙 (Law of Large Numbers) 개념 연구소
+            </h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 text-slate-300 leading-relaxed text-sm md:text-base">
+                <div class="space-y-4">
+                    <p>
+                        주사위를 한 번 던질 때 특정 눈이 나올 확률은 수학적으로 정확히 <span class="text-indigo-400 font-bold">1/6 (약 16.67%)</span>입니다.
+                    </p>
+                    <p>
+                        하지만 실제로 주사위를 10번만 던졌을 때는 각 눈이 정확히 1~2번씩 나오지 않으며, 어떤 눈은 4번 이상 나오기도 하고 어떤 눈은 단 한 번도 나오지 않을 수 있습니다. 소수의 시행에서는 <span class="text-amber-400 font-bold">우연과 왜곡(오차)</span>이 강하게 작용하기 때문입니다.
+                    </p>
+                    <p class="border-l-4 border-indigo-500 pl-4 bg-indigo-950/20 py-2 rounded-r-lg text-slate-300">
+                        <strong>대수의 법칙 핵심:</strong> 시행 횟수가 거듭하여 증가할수록(예: 100회, 1000회, 10000회...), 개별 우연들이 상쇄되며 각 눈의 <strong class="text-white">실제 관측 확률(상대도수)은 본래의 수학적 확률인 1/6에 극도로 수렴</strong>해 가게 됩니다.
+                    </p>
+                </div>
+                <div class="space-y-4 bg-slate-950/60 p-5 rounded-xl border border-slate-800">
+                    <h4 class="text-white font-bold text-sm md:text-base flex items-center gap-1.5">
+                        <i class="fa-solid fa-circle-info text-indigo-400"></i> 그래프 관전 포인트
+                    </h4>
+                    <ul class="space-y-2.5 text-xs md:text-sm text-slate-400">
+                        <li class="flex items-start gap-2">
+                            <span class="text-indigo-400 font-bold">1.</span>
+                            <span><strong>상대도수 막대 그래프:</strong> 주사위 누적 횟수가 적을 때는 각 기둥의 높이가 삐죽빼죽 불규칙하지만, 횟수가 수천에 도달하면 일제히 회색 <strong class="text-slate-300">점선(16.67%)</strong> 근처로 균일해집니다.</span>
+                        </li>
+                        <li class="flex items-start gap-2">
+                            <span class="text-indigo-400 font-bold">2.</span>
+                            <span><strong>수렴 추이 선형 그래프:</strong> 던지기 초기(왼쪽)에는 6개 곡선들이 정신없이 오르내리며 엄청난 편차를 보이지만, 우측으로 갈수록 요동치던 곡선들이 하나로 납작하게 압축되면서 <strong class="text-emerald-400">16.67% 이론값</strong>에 달라붙는 경이로운 현상을 관측할 수 있습니다.</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer Area -->
+    <footer class="bg-slate-950 border-t border-slate-900 py-6 text-center text-xs text-slate-500 mt-auto">
+        <p>© 2026 대수의 법칙 시뮬레이터. 통계 교육 시각화 도구.</p>
+    </footer>
+
+    <script>
+        // Game / Sim variables
+        let counts = [0, 0, 0, 0, 0, 0]; // Counts for face 1 to 6
+        let totalRolls = 0;
+        let lastRoll = null;
+        let autoRollInterval = null;
+        let autoSpeedHz = 5; // Rolls per second
+        let currentTab = 'bar'; // 'bar' or 'line'
+
+        // History structures for convergence trend line chart
+        // Limit historical line points to prevent lag
+        let historyRollCounts = [];
+        let historyProbabilities = [[], [], [], [], [], []]; // 6 faces probabilities over time
+
+        // Charts configuration
+        let barChart = null;
+        let lineChart = null;
+
+        // Custom visual palettes for dice faces
+        const faceColors = [
+            'rgba(239, 68, 68, 0.85)',   // 1 Red (traditional korean/east-asian style red dot)
+            'rgba(59, 130, 246, 0.85)',  // 2 Blue
+            'rgba(168, 85, 247, 0.85)',  // 3 Purple
+            'rgba(234, 179, 8, 0.85)',   // 4 Yellow
+            'rgba(236, 72, 153, 0.85)',  // 5 Pink
+            'rgba(16, 185, 129, 0.85)'   // 6 Green
+        ];
+        const faceBorders = [
+            'rgba(239, 68, 68, 1)',
+            'rgba(59, 130, 246, 1)',
+            'rgba(168, 85, 247, 1)',
+            'rgba(234, 179, 8, 1)',
+            'rgba(236, 72, 153, 1)',
+            'rgba(16, 185, 129, 1)'
+        ];
+
+        // 3D rotation mapping for each dice face
+        const cubeRotations = {
+            1: 'rotateX(0deg) rotateY(0deg)',
+            2: 'rotateX(-90deg) rotateY(0deg)',
+            3: 'rotateX(0deg) rotateY(-90deg)',
+            4: 'rotateX(0deg) rotateY(90deg)',
+            5: 'rotateX(90deg) rotateY(0deg)',
+            6: 'rotateX(180deg) rotateY(0deg)'
+        };
+
+        // Window load initialization
+        window.onload = function() {
+            initCharts();
+            updateUI();
+        }
+
+        function initCharts() {
+            // 1. Bar Chart Setup
+            const ctxBar = document.getElementById('barChart').getContext('2d');
+            barChart = new Chart(ctxBar, {
+                type: 'bar',
+                data: {
+                    labels: ['1의 눈', '2의 눈', '3의 눈', '4의 눈', '5의 눈', '6의 눈'],
+                    datasets: [
+                        {
+                            label: '실제 상대 도수 (Empirical Probability)',
+                            data: [0, 0, 0, 0, 0, 0],
+                            backgroundColor: faceColors,
+                            borderColor: faceBorders,
+                            borderWidth: 2,
+                            borderRadius: 8,
+                            barPercentage: 0.6
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    const value = context.raw * 100;
+                                    return ` 상대 비율: ${value.toFixed(2)}%`;
+                                }
+                            }
+                        },
+                        // Draw a horizontal line representing theoretical 1/6
+                        annotation: {
+                            // Loaded dynamically if custom plugin or fallback canvas draw is used.
+                            // We will use standard ChartJS grid line config + custom drawing to ensure it works without external plugins.
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 0.4,
+                            ticks: {
+                                color: '#94a3b8',
+                                callback: function(value) {
+                                    return (value * 100).toFixed(0) + '%';
+                                }
+                            },
+                            grid: {
+                                color: '#334155'
+                            }
+                        },
+                        x: {
+                            ticks: {
+                                color: '#94a3b8',
+                                font: {
+                                    weight: 'bold'
+                                }
+                            },
+                            grid: {
+                                display: false
+                            }
+                        }
+                    }
+                },
+                plugins: [{
+                    id: 'theoreticalLine',
+                    afterDraw: function(chart) {
+                        const ctx = chart.ctx;
+                        const yAxis = chart.scales.y;
+                        const xAxis = chart.scales.x;
+                        const yVal = yAxis.getPixelForValue(1/6);
+                        
+                        ctx.save();
+                        ctx.beginPath();
+                        ctx.setLineDash([6, 4]);
+                        ctx.lineWidth = 2;
+                        ctx.strokeStyle = '#ef4444'; // Red theoretical target
+                        ctx.moveTo(xAxis.left, yVal);
+                        ctx.lineTo(xAxis.right, yVal);
+                        ctx.stroke();
+                        
+                        // Text label next to line
+                        ctx.fillStyle = '#ef4444';
+                        ctx.font = 'bold 11px Inter, Noto Sans KR';
+                        ctx.fillText('이론적 확률 (1/6 = 16.67%)', xAxis.left + 10, yVal - 6);
+                        ctx.restore();
+                    }
+                }]
+            });
+
+            // 2. Line Chart (Convergence) Setup
+            const ctxLine = document.getElementById('lineChart').getContext('2d');
+            
+            const lineDatasets = [];
+            for (let i = 0; i < 6; i++) {
+                lineDatasets.push({
+                    label: `${i + 1}의 눈`,
+                    data: [],
+                    borderColor: faceBorders[i],
+                    backgroundColor: faceBorders[i].replace('1)', '0.05)'),
+                    borderWidth: 2,
+                    pointRadius: function(context) {
+                        // Dynamically reduce point size as lines grow longer to avoid clutter
+                        const count = context.chart.data.labels.length;
+                        return count > 50 ? 0 : (count > 20 ? 1 : 2.5);
+                    },
+                    pointHoverRadius: 4,
+                    tension: 0.25
+                });
+            }
+
+            lineChart = new Chart(ctxLine, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: lineDatasets
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            labels: {
+                                color: '#e2e8f0',
+                                font: {
+                                    size: 11
+                                },
+                                boxWidth: 12
+                            }
+                        },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false,
+                            callbacks: {
+                                label: function(context) {
+                                    const val = context.raw * 100;
+                                    return ` ${context.dataset.label}: ${val.toFixed(2)}%`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 0.5,
+                            ticks: {
+                                color: '#94a3b8',
+                                callback: function(value) {
+                                    return (value * 100).toFixed(0) + '%';
+                                }
+                            },
+                            grid: {
+                                color: '#334155'
+                            }
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: '누적 주사위 던지기 횟수 (N)',
+                                color: '#64748b',
+                                font: {
+                                    size: 10
+                                }
+                            },
+                            ticks: {
+                                color: '#94a3b8',
+                                maxTicksLimit: 12
+                            },
+                            grid: {
+                                color: '#1e293b'
+                            }
+                        }
+                    }
+                },
+                plugins: [{
+                    id: 'theoreticalLineLineChart',
+                    afterDraw: function(chart) {
+                        const ctx = chart.ctx;
+                        const yAxis = chart.scales.y;
+                        const xAxis = chart.scales.x;
+                        const yVal = yAxis.getPixelForValue(1/6);
+                        
+                        ctx.save();
+                        ctx.beginPath();
+                        ctx.setLineDash([6, 4]);
+                        ctx.lineWidth = 2.5;
+                        ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)'; // White subtle dashed theoretical target
+                        ctx.moveTo(xAxis.left, yVal);
+                        ctx.lineTo(xAxis.right, yVal);
+                        ctx.stroke();
+                        ctx.restore();
+                    }
+                }]
+            });
+        }
+
+        // Main function to roll dice and process statistical state
+        function rollDice(amount) {
+            // Deactivate manual controls briefly for short rolls to prevent animation overlap
+            const cube = document.getElementById('dice');
+
+            // 1. Simulating results mathematically
+            let currentCounts = [...counts];
+            let currentTotal = totalRolls;
+
+            // Generate results batching
+            for (let step = 0; step < amount; step++) {
+                const roll = Math.floor(Math.random() * 6) + 1; // 1 to 6
+                currentCounts[roll - 1]++;
+                currentTotal++;
+                lastRoll = roll;
+
+                // Smart sampling for the line graph to prevent performance lag
+                // We record history frequently at the beginning, then progressively sparse
+                let shouldSample = false;
+                if (currentTotal <= 30) {
+                    shouldSample = true; // Sample every step up to 30
+                } else if (currentTotal <= 200 && currentTotal % 5 === 0) {
+                    shouldSample = true; // Sample every 5 steps up to 200
+                } else if (currentTotal <= 1000 && currentTotal % 20 === 0) {
+                    shouldSample = true; // Sample every 20 steps up to 1000
+                } else if (currentTotal <= 5000 && currentTotal % 100 === 0) {
+                    shouldSample = true; // Sample every 100 steps
+                } else if (currentTotal <= 20000 && currentTotal % 500 === 0) {
+                    shouldSample = true; // Sample every 500 steps
+                } else if (currentTotal % 2000 === 0) {
+                    shouldSample = true; // Beyond that, sample every 2000 steps
+                }
+
+                if (shouldSample) {
+                    historyRollCounts.push(currentTotal);
+                    for (let f = 0; f < 6; f++) {
+                        historyProbabilities[f].push(currentCounts[f] / currentTotal);
+                    }
+                }
+            }
+
+            // Apply calculated updates to state
+            counts = currentCounts;
+            totalRolls = currentTotal;
+
+            // 2. Beautiful 3D CSS Dice Roll Animation (Only visual logic if small amount)
+            if (amount <= 10) {
+                // Apply a temporary extra spinning effect
+                const extraSpinsX = (Math.floor(Math.random() * 3) + 2) * 360;
+                const extraSpinsY = (Math.floor(Math.random() * 3) + 2) * 360;
+                
+                // Set transition rotation
+                const targetRotation = cubeRotations[lastRoll];
+                cube.style.transform = `rotateX(${extraSpinsX}deg) rotateY(${extraSpinsY}deg) ${targetRotation}`;
+            } else {
+                // Instantly snap dice to face for bulk performance
+                cube.style.transform = cubeRotations[lastRoll];
+            }
+
+            // Sync visual results and re-draw the statistics
+            updateUI();
+        }
+
+        // Render current statistics back to elements and charts
+        function updateUI() {
+            // 1. Update text widgets
+            document.getElementById('total-rolls-counter').innerText = totalRolls.toLocaleString();
+            document.getElementById('dice-result-badge').innerText = lastRoll ? lastRoll + "의 눈" : "-";
+            
+            // Find most rolled face
+            let maxCount = -1;
+            let maxFaceIndex = -1;
+            for (let i = 0; i < 6; i++) {
+                if (counts[i] > maxCount) {
+                    maxCount = counts[i];
+                    maxFaceIndex = i;
+                }
+            }
+            document.getElementById('most-rolled-face').innerText = totalRolls > 0 ? (maxFaceIndex + 1) + "의 눈" : "-";
+
+            // Theoretical error average calculation: mean deviation from 1/6
+            let totalDeviation = 0;
+            if (totalRolls > 0) {
+                for (let i = 0; i < 6; i++) {
+                    const prob = counts[i] / totalRolls;
+                    totalDeviation += Math.abs(prob - (1/6));
+                }
+                const avgDeviation = (totalDeviation / 6) * 100;
+                document.getElementById('average-error').innerText = avgDeviation.toFixed(2) + "%";
+            } else {
+                document.getElementById('average-error').innerText = "0.00%";
+            }
+
+            // 2. Render Statistical Table Rows
+            const tbody = document.getElementById('stats-table-body');
+            if (totalRolls === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="py-6 text-center text-slate-500">주사위를 굴려 실험 데이터를 채워보세요.</td></tr>`;
+            } else {
+                let html = '';
+                for (let i = 0; i < 6; i++) {
+                    const count = counts[i];
+                    const relFreq = count / totalRolls;
+                    const theoretical = 1/6;
+                    const deviation = relFreq - theoretical;
+                    const devPct = (deviation * 100).toFixed(2);
+                    const devColor = deviation >= 0 ? 'text-emerald-400' : 'text-rose-400';
+                    const devSymbol = deviation >= 0 ? '+' : '';
+
+                    html += `
+                        <tr class="hover:bg-slate-800/40 transition">
+                            <td class="py-3 pl-2 flex items-center gap-2">
+                                <span class="inline-block w-3 h-3 rounded-full" style="background-color: ${faceBorders[i]}"></span>
+                                <span class="text-white font-bold">${i + 1}의 눈</span>
+                            </td>
+                            <td class="py-3 text-right font-mono text-slate-300">${count.toLocaleString()}회</td>
+                            <td class="py-3 text-right font-mono text-white">${(relFreq * 100).toFixed(2)}%</td>
+                            <td class="py-3 text-right font-mono text-slate-400">16.67%</td>
+                            <td class="py-3 text-right font-mono font-bold ${devColor} pr-2">${devSymbol}${devPct}%</td>
+                        </tr>
+                    `;
+                }
+                tbody.innerHTML = html;
+            }
+
+            // 3. Update ChartJS data sets
+            if (barChart) {
+                const currentProbabilities = counts.map(c => totalRolls > 0 ? c / totalRolls : 0);
+                barChart.data.datasets[0].data = currentProbabilities;
+                
+                // Adjust max limit of Y axis dynamically if any probability exceeds default 0.4
+                const maxEmpProb = Math.max(...currentProbabilities);
+                if (maxEmpProb > 0.35) {
+                    barChart.options.scales.y.max = Math.ceil(maxEmpProb * 10) / 10 + 0.05;
+                } else {
+                    barChart.options.scales.y.max = 0.4;
+                }
+                barChart.update('none'); // Quick silent update
+            }
+
+            if (lineChart) {
+                lineChart.data.labels = historyRollCounts;
+                for (let f = 0; f < 6; f++) {
+                    lineChart.data.datasets[f].data = historyProbabilities[f];
+                }
+                lineChart.update('none');
+            }
+        }
+
+        // Infinite auto roll loop toggle
+        function toggleAutoRoll() {
+            const btn = document.getElementById('auto-btn');
+            const icon = document.getElementById('auto-icon');
+            const text = document.getElementById('auto-text');
+            const speedLbl = document.getElementById('speed-indicator');
+
+            if (autoRollInterval) {
+                // STOP auto roll
+                clearInterval(autoRollInterval);
+                autoRollInterval = null;
+                btn.className = "flex-1 py-3 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold rounded-xl transition flex items-center justify-center gap-2 shadow-lg shadow-emerald-950/40";
+                icon.className = "fa-solid fa-circle-play";
+                text.innerText = "자동 시뮬레이션 시작";
+                speedLbl.classList.add('hidden');
+            } else {
+                // START auto roll
+                btn.className = "flex-1 py-3 bg-rose-600 hover:bg-rose-500 active:bg-rose-700 text-white font-bold rounded-xl transition flex items-center justify-center gap-2 shadow-lg shadow-rose-950/40";
+                icon.className = "fa-solid fa-circle-stop animate-spin";
+                text.innerText = "자동 시뮬레이션 정지";
+                speedLbl.classList.remove('hidden');
+
+                runAutoRoll();
+            }
+        }
+
+        function runAutoRoll() {
+            if (autoRollInterval) {
+                clearInterval(autoRollInterval);
+            }
+            
+            // Interval calculated in MS
+            const delay = 1000 / autoSpeedHz;
+            autoRollInterval = setInterval(() => {
+                // Roll 1 or small batch depending on speed to make it smooth but ultra fast if requested
+                // If speed is set high (> 20Hz), we roll bundles per tick to minimize UI re-render bottlenecks
+                if (autoSpeedHz > 25) {
+                    rollDice(5);
+                } else {
+                    rollDice(1);
+                }
+            }, delay);
+        }
+
+        // Handles speed change dynamic updates
+        function changeAutoSpeed(value) {
+            autoSpeedHz = parseInt(value);
+            document.getElementById('auto-speed-lbl').innerText = `초당 ${autoSpeedHz}회`;
+            
+            // If currently running, restart interval with new speed
+            if (autoRollInterval) {
+                runAutoRoll();
+            }
+        }
+
+        // Tab system for charts switching
+        function switchTab(tabName) {
+            currentTab = tabName;
+            
+            const btnBar = document.getElementById('tab-btn-bar');
+            const btnLine = document.getElementById('tab-btn-line');
+            const wrapBar = document.getElementById('bar-chart-wrap');
+            const wrapLine = document.getElementById('line-chart-wrap');
+
+            if (tabName === 'bar') {
+                btnBar.className = "px-4 py-2 text-sm font-bold rounded-lg transition-all bg-indigo-600 text-white shadow shadow-indigo-950";
+                btnLine.className = "px-4 py-2 text-sm font-bold rounded-lg transition-all text-slate-400 hover:text-slate-200 hover:bg-slate-800";
+                wrapBar.classList.remove('hidden');
+                wrapLine.classList.add('hidden');
+                barChart.resize();
+            } else {
+                btnLine.className = "px-4 py-2 text-sm font-bold rounded-lg transition-all bg-indigo-600 text-white shadow shadow-indigo-950";
+                btnBar.className = "px-4 py-2 text-sm font-bold rounded-lg transition-all text-slate-400 hover:text-slate-200 hover:bg-slate-800";
+                wrapLine.classList.remove('hidden');
+                wrapBar.classList.add('hidden');
+                lineChart.resize();
+            }
+        }
+
+        // Completely clear simulation variables & charts
+        function resetSimulator() {
+            // Stop automatic rolls if active
+            if (autoRollInterval) {
+                toggleAutoRoll();
+            }
+
+            counts = [0, 0, 0, 0, 0, 0];
+            totalRolls = 0;
+            lastRoll = null;
+            historyRollCounts = [];
+            historyProbabilities = [[], [], [], [], [], []];
+
+            // Snap 3D dice to face 1
+            const cube = document.getElementById('dice');
+            cube.style.transform = cubeRotations[1];
+
+            updateUI();
+        }
+    </script>
+</body>
+</html>
